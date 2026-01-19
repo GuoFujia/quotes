@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "keyword": "错别字",
+    "description": "也许是指经常写错字？",
+    "uploader": "dxy"
+  },
+  {
+    "id": 2,
+    "keyword": "小学生",
+    "description": "形容水平如同小学生？",
+    "uploader": "dxy"
+  },
+  {
+    "id": 3,
+    "keyword": "大香芋",
+    "description": "似乎是某个特定人物的昵称",
+    "uploader": "dxy"
+  },
+  {
+    "id": 4,
+    "keyword": "丁爱玲",
+    "description": "似乎是另一个特定人物的昵称",
+    "uploader": "dxy"
+  },
+  {
+    "id": 5,
+    "keyword": "大咸鱼",
+    "description": "可能指代某只猫或者某种状态",
+    "uploader": "dxy"
+  },
+  {
+    "id": 6,
+    "keyword": "小姨",
+    "description": "似乎是某种play中的角色",
+    "uploader": "dxy"
+  },
+  {
+    "id": 7,
+    "keyword": "搞飞机",
+    "description": "一种对某人起的爱称的无力的反击罢了",
+    "uploader": "gfj"
+  }
+]

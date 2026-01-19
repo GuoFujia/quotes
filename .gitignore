@@ -1,0 +1,6 @@
+/.user.ini
+/error_log
+*.log
+.env
+node_modules/
+vendor/

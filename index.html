@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>语录集</title>
+    
+    <!-- 字体引入 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@300;400;600&family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- 样式 -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- Vue 3 & GSAP -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <!-- 导航 -->
+            <nav>
+                <div class="logo" style="font-weight: 700; font-family: var(--font-serif); color: #333;">GFJ 语录集</div>
+                <div class="nav-links">
+                    <a href="#" @click.prevent="setFilter('全部')">首页</a>
+                    <template v-if="currentUser">
+                        <a href="#" @click.prevent="showUploadQuoteModal = true">上传语录</a>
+                        <a href="#" @click.prevent="showUploadTagModal = true">上传标签</a>
+                        <a href="#" @click.prevent="showUploadKeywordModal = true">上传关键字</a>
+                        <a href="#" @click.prevent="logout">退出 ({{ currentUser }})</a>
+                    </template>
+                    <template v-else>
+                        <a href="#" @click.prevent="showLoginModal = true">登录</a>
+                        <a href="#" @click.prevent="showRegisterModal = true">注册</a>
+                    </template>
+                    <a href="#" @click.prevent="showNotification('关于：人类早期驯服 gfj 的珍贵文字实录')">关于</a>
+                </div>
+            </nav>
+
+            <!-- 头部 -->
+            <header>
+                <h1>语录集</h1>
+                <p>— 记录 gfj 凭一己之力拉低文学门槛的"高光时刻" —</p>
+            </header>
+
+            <!-- 随机展示区 -->
+            <section style="margin-bottom: 4rem;">
+                <div class="flex justify-between items-center" style="margin-bottom: 1.5rem;">
+                    <h3 style="color: var(--text-secondary); font-size: 1.1rem;">✨ 每日推荐</h3>
+                    <button class="btn" @click="shuffleQuotes">
+                        <i data-lucide="shuffle" class="btn-icon"></i> 换一换
+                    </button>
+                </div>
+                <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); padding-bottom: 0;">
+                    <div v-for="quote in randomQuotes" :key="'rand-'+quote.id" class="quote-card">
+                        <div class="quote-content" v-html="processContent(quote.content)"></div>
+                        <div class="card-footer">
+                            <div>
+                                <div class="author-info">—— {{ quote.author }}</div>
+                                <div v-if="quote.uploader" style="margin-top: 0.25rem; font-size: 0.75rem; color: var(--text-tertiary);">
+                                    上传者：{{ quote.uploader }}
+                                </div>
+                            </div>
+                            <div class="card-actions">
+                                <button class="action-btn" @click="shareQuote(quote)" title="分享/复制">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <hr style="border: 0; border-top: 1px dashed rgba(0,0,0,0.1); margin: 3rem 0;">
+
+            <!-- 主过滤器 -->
+            <div class="controls">
+                <button 
+                    v-for="tag in allTags" 
+                    :key="tag" 
+                    class="btn" 
+                    :class="{ active: currentFilter === tag }"
+                    @click="setFilter(tag)"
+                >
+                    # {{ tag }}
+                </button>
+            </div>
+
+            <!-- 主列表 -->
+            <div v-if="loading" class="text-center" style="padding: 4rem; color: var(--text-secondary);">
+                <div style="font-size: 1.5rem; margin-bottom: 1rem;">Loading...</div>
+                <p>正在从语录集加载数据</p>
+            </div>
+            <div v-else class="grid">
+                <div v-for="quote in filteredQuotes" :key="quote.id" class="quote-card">
+                    <!-- 语录内容 -->
+                    <div class="quote-content" v-html="processContent(quote.content)"></div>
+                    
+                    <!-- 卡片底部 -->
+                    <div class="card-footer">
+                        <div>
+                            <!-- 作者 -->
+                            <div class="author-info">—— {{ quote.author }}</div>
+                            
+                            <!-- 标签 -->
+                            <div style="margin-top: 0.5rem;">
+                                <span 
+                                    v-for="tag in quote.tags" 
+                                    :key="tag" 
+                                    class="source-tag"
+                                    @click.stop="setFilter(tag)"
+                                    style="margin-right: 0.5rem;"
+                                >
+                                    {{ tag }}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <!-- 操作按钮 -->
+                        <div class="card-actions">
+                            <button class="action-btn" @click="shareQuote(quote)" title="分享">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                            </button>
+                            <button class="action-btn" @click="openCommentsModal(quote)" title="评论" v-if="quote.comments && quote.comments.length > 0">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                <span style="font-size: 0.75rem; margin-left: 0.25rem;">{{ quote.comments.length }}</span>
+                            </button>
+                            <button class="action-btn" @click="openCommentModal(quote)" title="添加评论" v-if="currentUser && (!quote.comments || quote.comments.length === 0)">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                            </button>
+                            <button class="action-btn" @click="openQuoteDetailModal(quote)" title="更多信息">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div v-if="filteredQuotes.length === 0" class="text-center" style="width: 100%; grid-column: 1/-1; padding: 4rem; color: var(--text-tertiary);">
+                    暂无相关语录
+                </div>
+            </div>
+
+            <!-- 底部 -->
+            <footer>
+                <p>&copy; 2024 父子之间 | 语录来源：gfj语录集</p>
+                <p style="margin-top: 0.5rem; font-size: 0.75rem; opacity: 0.6;">Designed with Vue 3 & GSAP</p>
+            </footer>
+        </div>
+
+        <!-- 登录模态框 -->
+        <div v-if="showLoginModal" class="modal-overlay" @click="showLoginModal = false">
+            <div class="modal" @click.stop>
+                <h2>登录</h2>
+                <form @submit.prevent="handleLogin">
+                    <div class="form-group">
+                        <label>用户名</label>
+                        <input v-model="loginForm.username" type="text" required placeholder="请输入用户名">
+                    </div>
+                    <div class="form-group">
+                        <label>密码</label>
+                        <input v-model="loginForm.password" type="password" required placeholder="请输入密码">
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn" @click="showLoginModal = false">取消</button>
+                        <button type="submit" class="btn btn-primary">登录</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 注册模态框 -->
+        <div v-if="showRegisterModal" class="modal-overlay" @click="showRegisterModal = false">
+            <div class="modal" @click.stop>
+                <h2>注册</h2>
+                <form @submit.prevent="handleRegister">
+                    <div class="form-group">
+                        <label>用户名</label>
+                        <input v-model="registerForm.username" type="text" required placeholder="请输入用户名">
+                    </div>
+                    <div class="form-group">
+                        <label>密码</label>
+                        <input v-model="registerForm.password" type="password" required placeholder="请输入密码">
+                    </div>
+                    <div class="form-group">
+                        <label>邀请码</label>
+                        <input v-model="registerForm.inviteCode" type="text" required placeholder="请输入邀请码">
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn" @click="showRegisterModal = false">取消</button>
+                        <button type="submit" class="btn btn-primary">注册</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 上传标签模态框 -->
+        <div v-if="showUploadTagModal" class="modal-overlay" @click="showUploadTagModal = false">
+            <div class="modal" @click.stop>
+                <h2>上传标签</h2>
+                <form @submit.prevent="handleUploadTag">
+                    <div class="form-group">
+                        <label>标签名称</label>
+                        <input v-model="tagForm.name" type="text" required placeholder="请输入标签名称">
+                    </div>
+                    <div class="form-group">
+                        <label>标签描述</label>
+                        <textarea v-model="tagForm.description" rows="3" placeholder="请输入标签描述"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn" @click="showUploadTagModal = false">取消</button>
+                        <button type="submit" class="btn btn-primary">提交</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 上传关键字模态框 -->
+        <div v-if="showUploadKeywordModal" class="modal-overlay" @click="showUploadKeywordModal = false">
+            <div class="modal" @click.stop>
+                <h2>上传关键字</h2>
+                <form @submit.prevent="handleUploadKeyword">
+                    <div class="form-group">
+                        <label>关键字</label>
+                        <input v-model="keywordForm.keyword" type="text" required placeholder="请输入关键字（将在语录文本中高亮显示）">
+                    </div>
+                    <div class="form-group">
+                        <label>关键字描述</label>
+                        <textarea v-model="keywordForm.description" rows="3" placeholder="请输入关键字描述（鼠标悬停时显示）"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn" @click="showUploadKeywordModal = false">取消</button>
+                        <button type="submit" class="btn btn-primary">提交</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 上传语录模态框 -->
+        <div v-if="showUploadQuoteModal" class="modal-overlay" @click="showUploadQuoteModal = false">
+            <div class="modal" @click.stop style="max-width: 600px;">
+                <h2>上传语录</h2>
+                <form @submit.prevent="handleUploadQuote">
+                    <div class="form-group">
+                        <label>内容</label>
+                        <textarea v-model="quoteForm.content" rows="4" required placeholder="请输入语录内容"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>作者</label>
+                        <div style="margin-bottom: 0.5rem;">
+                            <label style="display: flex; align-items: center; margin-bottom: 0.5rem;">
+                                <input type="radio" v-model="quoteForm.authorType" value="select" style="margin-right: 0.5rem;">
+                                从现有作者中选择
+                            </label>
+                            <label style="display: flex; align-items: center;">
+                                <input type="radio" v-model="quoteForm.authorType" value="input" style="margin-right: 0.5rem;">
+                                手动输入作者
+                            </label>
+                        </div>
+                        <select v-if="quoteForm.authorType === 'select'" v-model="quoteForm.author" required style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                            <option value="">请选择作者</option>
+                            <option v-for="author in authors" :key="author" :value="author">{{ author }}</option>
+                        </select>
+                        <input v-else v-model="quoteForm.author" type="text" required placeholder="请输入作者名称" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px;">
+                    </div>
+                    <div class="form-group">
+                        <label>标签（至少选择一个）</label>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem;">
+                            <label v-for="tag in availableTags" :key="tag.id" style="display: flex; align-items: center; padding: 0.5rem 0.75rem; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; background: #fff; transition: all 0.2s; user-select: none;" :style="quoteForm.tags.includes(tag.name) ? 'background: var(--accent-color); color: #fff; border-color: var(--accent-color);' : ''">
+                                <input type="checkbox" :value="tag.name" v-model="quoteForm.tags" style="margin-right: 0.5rem; width: 16px; height: 16px; cursor: pointer;">
+                                <span>{{ tag.name }}</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>上传者</label>
+                        <input :value="currentUser" type="text" disabled style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; background: #f5f5f5;">
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn" @click="showUploadQuoteModal = false">取消</button>
+                        <button type="submit" class="btn btn-primary">提交</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 添加评论模态框 -->
+        <div v-if="showCommentModal" class="modal-overlay" @click="showCommentModal = false">
+            <div class="modal" @click.stop>
+                <h2>添加评论</h2>
+                <form @submit.prevent="handleAddComment">
+                    <div class="form-group">
+                        <label>评论内容</label>
+                        <textarea v-model="commentForm.content" rows="4" required placeholder="请输入评论内容"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn" @click="showCommentModal = false">取消</button>
+                        <button type="submit" class="btn btn-primary">提交</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 语录详情模态框 -->
+        <div v-if="showQuoteDetailModal && selectedQuote" class="modal-overlay" @click="showQuoteDetailModal = false">
+            <div class="modal" @click.stop style="max-width: 600px;">
+                <h2>语录详情</h2>
+                <div style="margin-bottom: 1.5rem;">
+                    <div class="quote-content" v-html="processContent(selectedQuote.content)" style="margin-bottom: 1rem;"></div>
+                    <div style="font-size: 0.9rem; color: var(--text-secondary);">
+                        <div style="margin-bottom: 0.5rem;"><strong>作者：</strong>{{ selectedQuote.author }}</div>
+                        <div v-if="selectedQuote.uploader" style="margin-bottom: 0.5rem;"><strong>上传者：</strong>{{ selectedQuote.uploader }}</div>
+                        <div style="margin-bottom: 0.5rem;"><strong>标签：</strong>
+                            <span v-for="tag in selectedQuote.tags" :key="tag" class="source-tag" style="margin-right: 0.5rem;">{{ tag }}</span>
+                        </div>
+                        <div v-if="selectedQuote.source"><strong>来源：</strong>{{ selectedQuote.source }}</div>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" @click="showQuoteDetailModal = false">关闭</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 评论列表模态框 -->
+        <div v-if="showCommentsModal && selectedQuote" class="modal-overlay" @click="showCommentsModal = false">
+            <div class="modal" @click.stop style="max-width: 600px;">
+                <h2>评论 ({{ selectedQuote.comments ? selectedQuote.comments.length : 0 }})</h2>
+                <div style="max-height: 400px; overflow-y: auto; margin-bottom: 1rem;">
+                    <div v-if="!selectedQuote.comments || selectedQuote.comments.length === 0" style="text-align: center; padding: 2rem; color: var(--text-tertiary);">
+                        暂无评论
+                    </div>
+                    <div v-else>
+                        <div v-for="comment in selectedQuote.comments" :key="comment.id" style="margin-bottom: 1rem; padding: 1rem; background: rgba(0,0,0,0.02); border-radius: 8px;">
+                            <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: 0.5rem;">
+                                {{ comment.commenter }} · {{ formatTime(comment.time) }}
+                            </div>
+                            <div style="font-size: 0.9rem; color: var(--text-primary); line-height: 1.6;">{{ comment.content }}</div>
+                        </div>
+                    </div>
+                </div>
+                <div v-if="currentUser" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.1);">
+                    <button class="btn btn-primary" style="width: 100%;" @click="showCommentsModal = false; openCommentModal(selectedQuote)">
+                        添加评论
+                    </button>
+                </div>
+                <div class="form-actions" style="margin-top: 1rem;">
+                    <button type="button" class="btn" @click="showCommentsModal = false">关闭</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast Notification -->
+        <div class="toast" :class="{ show: showToast }">
+            {{ toastMessage }}
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
